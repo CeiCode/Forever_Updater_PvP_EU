@@ -1,0 +1,13 @@
+# Build artifacts
+build/
+dist/
+*.exe
+!Forever_Buster_Updater_Setup.exe
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Editor
+.vscode/
