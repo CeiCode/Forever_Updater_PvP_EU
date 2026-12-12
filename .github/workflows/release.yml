@@ -1,0 +1,110 @@
+name: Build and Release Updater
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Forever_Buster_Updater.exe (C# / .NET 4.x)
+        shell: cmd
+        run: |
+          if not exist dist mkdir dist
+          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:anycpu /optimize+ /win32icon:app.ico /out:dist\Forever_Buster_Updater.exe /r:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Windows.Forms.dll /r:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Drawing.dll /r:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Web.Extensions.dll /r:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.IO.Compression.FileSystem.dll ForeverBusterUpdater.cs
+
+      - name: Upload unsigned app artifact for signing
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        id: upload-unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: dist/Forever_Buster_Updater.exe
+
+      - name: Sign Forever_Buster_Updater.exe via SignPath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: ./signed-app
+
+      - name: Use signed Forever_Buster_Updater.exe
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: pwsh
+        run: Copy-Item -Path "./signed-app/Forever_Buster_Updater.exe" -Destination "./dist/Forever_Buster_Updater.exe" -Force
+
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build Forever_Buster_Updater_Setup.exe
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          & $iscc Forever_Buster_Updater.iss
+
+      - name: Upload unsigned installer artifact for signing
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        id: upload-unsigned-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-setup
+          path: dist/Forever_Buster_Updater_Setup.exe
+
+      - name: Sign Forever_Buster_Updater_Setup.exe via SignPath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: ./signed-setup
+
+      - name: Prepare release files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "./release-assets" -Force | Out-Null
+          Copy-Item "./dist/Forever_Buster_Updater.exe" "./release-assets/Forever_Buster_Updater.exe" -Force
+          if ("${{ vars.SIGNPATH_ORGANIZATION_ID }}" -ne "") {
+            Copy-Item "./signed-setup/Forever_Buster_Updater_Setup.exe" "./release-assets/Forever_Buster_Updater_Setup.exe" -Force
+          } else {
+            Copy-Item "./dist/Forever_Buster_Updater_Setup.exe" "./release-assets/Forever_Buster_Updater_Setup.exe" -Force
+          }
+          Get-FileHash ./release-assets/* -Algorithm SHA256 | Format-List
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: forever-buster-updater-release
+          path: release-assets/*
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/Forever_Buster_Updater_Setup.exe
+            release-assets/Forever_Buster_Updater.exe

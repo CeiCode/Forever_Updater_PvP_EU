@@ -10,8 +10,8 @@ OutputDir=dist
 OutputBaseFilename=Forever_Buster_Updater_Setup
 SetupIconFile=app.ico
 UninstallDisplayIcon={app}\Forever_Buster_Updater.exe
-Compression=lzma2
-SolidCompression=yes
+Compression=none
+SolidCompression=no
 WizardStyle=modern
 
 [Languages]
@@ -21,7 +21,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "dist\Forever_Buster_Updater\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\Forever_Buster_Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Forever Buster Updater"; Filename: "{app}\Forever_Buster_Updater.exe"
