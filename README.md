@@ -18,6 +18,8 @@ Desktop updater and installer for the **Forever Buster** World of Warcraft addon
 
 Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
+> **Status:** Code signing application with SignPath Foundation is currently pending review. Current `v1.0.0` binaries are unsigned until approval is completed.
+
 ### What Is Signed
 - Official release binaries built by GitHub Actions:
   - `Forever_Buster_Updater.exe`
